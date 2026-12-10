@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تفريغ المستندات</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--tx:#16324f;--mu:#5f7186;--bd:#d6dde5;--pr:#16324f;--prt:#fff;--ac:#c8891b;--dg:#b3362b;--ok:#1f7a4a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1823;--card:#182433;--tx:#e3eaf2;--mu:#93a4b7;--bd:#2a3a4d;--pr:#e3b04b;--prt:#1a1205;--ac:#e3b04b;--dg:#e0685c;--ok:#4cbf82}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;background:var(--bg);color:var(--tx);line-height:1.6}
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:3px solid var(--ac)}
+header h1{font-size:1.1rem;margin:0}
+main{max-width:1150px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:18px;margin-bottom:16px}
+h2{margin:0 0 12px;font-size:1.15rem}
+button{font:inherit;border:0;border-radius:8px;padding:9px 16px;background:var(--pr);color:var(--prt);cursor:pointer;font-weight:600}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button.dg{background:var(--dg);color:#fff}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+input,select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+label{display:block;font-size:.9rem;color:var(--mu);margin:0 0 4px}
+.f{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:780px){.two{grid-template-columns:1fr}}
+.hid{display:none!important}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.login{max-width:380px;margin:10vh auto}
+.steps{display:flex;gap:10px;margin-bottom:14px}
+.steps span{flex:1;padding:8px 12px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);font-weight:600}
+.steps span.on{border-color:var(--ac);color:var(--tx);box-shadow:inset 0 -3px 0 var(--ac)}
+.drop{border:2px dashed var(--bd);border-radius:10px;padding:34px 16px;text-align:center}
+.drop.over{border-color:var(--ac)}
+#prev img,#prev iframe{width:100%;max-height:72vh;object-fit:contain;border:1px solid var(--bd);border-radius:8px;min-height:320px}
+.spin{width:38px;height:38px;border:4px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:s 1s linear infinite;margin:14px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.stat b{display:block;font-size:1.9rem;color:var(--ac)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{border:1px solid var(--bd);border-radius:6px;padding:3px 10px;font-size:.88rem}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th{color:var(--mu);font-weight:600}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:8px;color:#fff;display:none;z-index:9;max-width:90vw}
+dialog{border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);width:min(620px,95vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+
+<!-- الدخول -->
+<section id="vLogin" class="card login">
+  <h2>تسجيل الدخول</h2>
+  <div class="f"><label for="lu">اسم المستخدم</label><input id="lu" autocomplete="username"></div>
+  <div class="f"><label for="lp">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password"></div>
+  <button id="bLogin" style="width:100%">دخول</button>
+</section>
+
+<!-- الشريط العلوي -->
+<header id="top" class="hid">
+  <h1>تفريغ المستندات</h1>
+  <div class="row">
+    <span id="who"></span>
+    <button id="bEmp" class="sec hid">واجهة الموظف</button>
+    <button id="bAdm" class="sec hid">لوحة الأدمن</button>
+    <button id="bOut" class="sec">تسجيل خروج</button>
+  </div>
+</header>
+
+<main>
+<!-- الموظف -->
+<section id="vEmp" class="hid">
+  <div class="steps"><span id="s1" class="on">1. رفع المستند</span><span id="s2">2. المراجعة والإرسال</span></div>
+
+  <div id="step1" class="card">
+    <div id="drop" class="drop">
+      <p>اسحب الصورة هنا أو اختر طريقة الرفع</p>
+      <div class="row" style="justify-content:center">
+        <button id="bPick">اختيار ملف</button>
+        <button id="bCam" class="sec">التقاط بالكاميرا</button>
+      </div>
+      <input id="fPick" type="file" accept="image/*,application/pdf" hidden>
+      <input id="fCam" type="file" accept="image/*" capture="environment" hidden>
+    </div>
+    <div id="busy" class="hid" style="text-align:center"><div class="spin"></div><p>جاري تحليل المستند…</p></div>
+  </div>
+
+  <div id="step2" class="two hid">
+    <div class="card"><h2>المستند</h2><div id="prev"></div></div>
+    <div class="card">
+      <h2>راجع البيانات</h2>
+      <div id="empForm"></div>
+      <div class="row">
+        <button id="bSend">تأكيد وإرسال البيانات</button>
+        <button id="bBack" class="sec">رفع مستند آخر</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- الأدمن -->
+<section id="vAdm" class="hid">
+  <div class="grid" style="margin-bottom:16px">
+    <div class="card stat">إجمالي السجلات<b id="kTotal">0</b></div>
+    <div class="card stat">سجلات اليوم<b id="kToday">0</b></div>
+  </div>
+  <div class="card"><h2>حسب الشركة</h2><div id="kComp" class="chips"></div></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input id="q" placeholder="ابحث بالاسم أو الفاتورة أو الرخصة…" style="flex:2;min-width:200px">
+      <select id="fComp" style="flex:1;min-width:150px"><option value="">كل الشركات</option></select>
+      <input id="fDate" type="date" style="flex:1;min-width:140px">
+      <button id="bReload" class="sec">تحديث</button>
+    </div>
+    <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg">
+  <h2>تعديل السجل</h2>
+  <div id="edForm" class="grid"></div>
+  <div class="row" style="margin-top:12px"><button id="bSave">حفظ التعديل</button><button id="bCancel" class="sec">إلغاء</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+// ===== ضع رابط Google Apps Script Web App هنا =====
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwDgrktEH6rlidDOMTtgOlxBZcBzHGWzKnF2sadlnSncvSN7IiIV-e1dF3Y7JV-NbfM/exec";
+
+const FIELDS = [
+  ["company","الشركة"],["invoice_number","رقم الفاتورة"],["full_name","الاسم"],
+  ["destination","الوجهة"],["transport_license","ر ن (رخصة النقل)"],
+  ["trailer_license","ر م (رخصة المقطورة)"],["phone","رقم التلفون"],["cargo","الحمولة"]
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let user = null, file64 = null, records = [], editId = null;
+
+async function api(body){
+  const r = await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body)});
+  const j = await r.json();
+  if (j.success === false || j.status === "error" || j.error) throw new Error(j.message || j.error || "حصل خطأ في السيرفر");
+  return j;
+}
+function toast(msg, ok=true){
+  const t = $("toast"); t.textContent = msg; t.style.background = ok ? "var(--ok)" : "var(--dg)";
+  t.style.display = "block"; clearTimeout(t._t); t._t = setTimeout(()=>t.style.display="none", 3500);
+}
+function formHTML(prefix, data={}){
+  return FIELDS.map(([k,l]) => `<div class="f"><label for="${prefix}${k}">${l}</label><input id="${prefix}${k}" value="${esc(data[k])}"></div>`).join("");
+}
+function readForm(prefix){ const o={}; FIELDS.forEach(([k])=>o[k]=$(prefix+k).value.trim()); return o; }
+
+// ===== الجلسة =====
+function show(v){
+  ["vLogin","vEmp","vAdm"].forEach(x=>$(x).classList.toggle("hid", x!==v));
+  $("top").classList.toggle("hid", v==="vLogin");
+  if (user){
+    const admin = user.role === "admin";
+    $("bEmp").classList.toggle("hid", !admin || v==="vEmp");
+    $("bAdm").classList.toggle("hid", !admin || v==="vAdm");
+  }
+  if (v==="vAdm") loadRecords();
+}
+function start(){
+  user = JSON.parse(sessionStorage.getItem("user") || "null");
+  if (!user) return show("vLogin");
+  $("who").textContent = user.username + (user.role==="admin" ? " (أدمن)" : "");
+  show(user.role==="admin" ? "vAdm" : "vEmp");
+}
+$("bLogin").onclick = async () => {
+  const username = $("lu").value.trim(), password = $("lp").value;
+  if (!username || !password) return toast("اكتب اسم المستخدم وكلمة المرور", false);
+  $("bLogin").disabled = true;
+  try{
+    const j = await api({action:"login", username, password});
+    const role = j.role || j.user?.role || j.data?.role;
+    if (!role) throw new Error("بيانات الدخول غير صحيحة");
+    sessionStorage.setItem("user", JSON.stringify({username: j.user?.username || username, role}));
+    $("lp").value = ""; start();
+  }catch(e){ toast(e.message, false); }
+  $("bLogin").disabled = false;
+};
+$("lp").onkeydown = e => { if (e.key==="Enter") $("bLogin").click(); };
+$("bOut").onclick = () => { sessionStorage.clear(); user=null; resetEmp(); show("vLogin"); };
+$("bEmp").onclick = () => show("vEmp");
+$("bAdm").onclick = () => show("vAdm");
+
+// ===== الموظف =====
+function toB64(f){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onerror = rej;
+    fr.onload = () => {
+      const url = fr.result;
+      if (!f.type.startsWith("image/")) return res({url, b64:url.split(",")[1], mime:f.type});
+      const im = new Image(); im.onerror = rej;
+      im.onload = () => { // تصغير الصورة لتسريع الإرسال
+        const s = Math.min(1, 1600/Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = im.width*s; c.height = im.height*s;
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        const u = c.toDataURL("image/jpeg", .85);
+        res({url:u, b64:u.split(",")[1], mime:"image/jpeg"});
+      };
+      im.src = url;
+    };
+    fr.readAsDataURL(f);
+  });
+}
+function setStep(n){
+  $("step1").classList.toggle("hid", n!==1); $("step2").classList.toggle("hid", n!==2);
+  $("s1").classList.toggle("on", n===1); $("s2").classList.toggle("on", n===2);
+}
+function resetEmp(){ file64=null; $("fPick").value=""; $("fCam").value=""; $("busy").classList.add("hid"); $("drop").classList.remove("hid"); setStep(1); }
+async function handleFile(f){
+  if (!f) return;
+  $("drop").classList.add("hid"); $("busy").classList.remove("hid");
+  try{
+    file64 = await toB64(f);
+    const j = await api({action:"extractImage", base64Data:file64.b64, mimeType:file64.mime});
+    const data = j.data || j.fields || j.record || j;
+    $("prev").innerHTML = file64.mime==="application/pdf" ? `<iframe src="${file64.url}" title="المستند"></iframe>` : `<img src="${file64.url}" alt="المستند المرفوع">`;
+    $("empForm").innerHTML = formHTML("e_", data);
+    setStep(2);
+  }catch(e){ toast("فشل التحليل: " + e.message, false); resetEmp(); }
+}
+$("bPick").onclick = () => $("fPick").click();
+$("bCam").onclick = () => $("fCam").click();
+$("fPick").onchange = e => handleFile(e.target.files[0]);
+$("fCam").onchange = e => handleFile(e.target.files[0]);
+const dz = $("drop");
+dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); };
+dz.ondragleave = () => dz.classList.remove("over");
+dz.ondrop = e => { e.preventDefault(); dz.classList.remove("over"); handleFile(e.dataTransfer.files[0]); };
+$("bBack").onclick = resetEmp;
+$("bSend").onclick = async () => {
+  $("bSend").disabled = true;
+  try{
+    await api({action:"createRecord", record:{...readForm("e_"), created_by:user.username}});
+    toast("تم حفظ البيانات بنجاح"); resetEmp();
+  }catch(e){ toast("لم يتم الحفظ: " + e.message, false); }
+  $("bSend").disabled = false;
+};
+
+// ===== الأدمن =====
+const dateOf = r => r.created_at || r.timestamp || r.date || "";
+const dayKey = d => { const x = new Date(d); return isNaN(x) ? "" : x.toLocaleDateString("en-CA"); };
+async function loadRecords(){
+  $("tb").innerHTML = `<tr><td colspan="12"><div class="spin"></div></td></tr>`;
+  try{
+    const j = await api({action:"getRecords"});
+    records = j.records || j.data || [];
+    stats(); render();
+  }catch(e){ $("tb").innerHTML = `<tr><td colspan="12">تعذر تحميل السجلات: ${esc(e.message)}</td></tr>`; }
+}
+function stats(){
+  const today = new Date().toLocaleDateString("en-CA"), by = {};
+  records.forEach(r => { const c = r.company || "بدون شركة"; by[c] = (by[c]||0)+1; });
+  $("kTotal").textContent = records.length;
+  $("kToday").textContent = records.filter(r => dayKey(dateOf(r))===today).length;
+  $("kComp").innerHTML = Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<span>${esc(c)}: <b>${n}</b></span>`).join("") || "لا توجد سجلات بعد";
+  const cur = $("fComp").value;
+  $("fComp").innerHTML = `<option value="">كل الشركات</option>` + Object.keys(by).map(c=>`<option>${esc(c)}</option>`).join("");
+  $("fComp").value = cur;
+}
+function render(){
+  const q = $("q").value.trim().toLowerCase(), c = $("fComp").value, d = $("fDate").value;
+  const list = records.filter(r =>
+    (!c || (r.company||"بدون شركة")===c) && (!d || dayKey(dateOf(r))===d) &&
+    (!q || FIELDS.some(([k]) => String(r[k]??"").toLowerCase().includes(q))));
+  $("th").innerHTML = "<tr>" + FIELDS.map(f=>`<th>${f[1]}</th>`).join("") + "<th>بواسطة</th><th>التاريخ</th><th></th></tr>";
+  $("tb").innerHTML = list.map(r => `<tr>${FIELDS.map(([k])=>`<td>${esc(r[k])}</td>`).join("")}
+    <td>${esc(r.created_by)}</td><td>${esc(dateOf(r) ? new Date(dateOf(r)).toLocaleString("ar-EG") : "")}</td>
+    <td class="row"><button class="sec" onclick="openEdit('${esc(r.id)}')">تعديل</button><button class="dg" onclick="del('${esc(r.id)}')">حذف</button></td></tr>`).join("")
+    || `<tr><td colspan="12">لا توجد نتائج</td></tr>`;
+}
+["q","fComp","fDate"].forEach(id => $(id).oninput = render);
+$("bReload").onclick = loadRecords;
+function openEdit(id){
+  const r = records.find(x => String(x.id)===String(id)); if (!r) return;
+  editId = r.id; $("edForm").innerHTML = formHTML("d_", r); $("dlg").showModal();
+}
+$("bCancel").onclick = () => $("dlg").close();
+$("bSave").onclick = async () => {
+  $("bSave").disabled = true;
+  try{
+    const rec = readForm("d_");
+    await api({action:"updateRecord", id:editId, record:rec});
+    Object.assign(records.find(x => String(x.id)===String(editId)), rec);
+    $("dlg").close(); stats(); render(); toast("تم حفظ التعديل");
+  }catch(e){ toast("لم يتم التعديل: " + e.message, false); }
+  $("bSave").disabled = false;
+};
+async function del(id){
+  if (!confirm("متأكد إنك عايز تحذف السجل ده؟")) return;
+  try{
+    await api({action:"deleteRecord", id});
+    records = records.filter(x => String(x.id)!==String(id)); stats(); render(); toast("تم حذف السجل");
+  }catch(e){ toast("لم يتم الحذف: " + e.message, false); }
+}
+
+start();
+</script>
+</body>
+</html>

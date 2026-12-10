@@ -6,92 +6,9 @@
 <title>تفريغ مستندات السائقين</title>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  .preview-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.85);
-  z-index: 9999;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.preview-modal-backdrop.active {
-  display: flex;
-}
-
-.preview-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  background: rgba(20, 24, 28, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 10px 14px;
-  border-radius: 12px;
-  margin-bottom: 12px;
-}
-
-.preview-toolbar button {
-  background: #242b33;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.preview-toolbar button:hover {
-  background: #323c47;
-}
-
-.preview-zoom-label {
-  color: #e5e7eb;
-  font-size: 13px;
-  min-width: 52px;
-  text-align: center;
-}
-
-.preview-stage {
-  position: relative;
-  width: 100%;
-  max-width: 960px;
-  height: 75vh;
-  overflow: hidden;
-  border-radius: 12px;
-  background: #111518;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: grab;
-  user-select: none;
-}
-
-.preview-stage.dragging {
-  cursor: grabbing;
-}
-
-.preview-stage img {
-  max-width: 90%;
-  max-height: 90%;
-  object-fit: contain;
-  transition: transform 0.12s ease-out;
-  transform-origin: center center;
-  pointer-events: none;
-}
-
-.step-btn,
-[data-step="upload"],
-#stepUploadBtn,
-.upload-step-tab {
-  cursor: pointer;
-}
-:root{--bg:#eef2f1;--panel:#fff;--ink:#14302c;--muted:#5d726e;--line:#d3dedb;--brand:#0f6b5c;--brand2:#e3a82b;--bad:#b3261e;--good:#1e7d4f;color-scheme:light}
-html[data-theme=dark]{--bg:#0d1716;--panel:#15211f;--ink:#e4efec;--muted:#93a8a3;--line:#263533;--brand:#3fb59e;--brand2:#f0be4f;--bad:#f2766d;--good:#5fd39a;color-scheme:dark}
+:root{--bg:#f7f4ee;--panel:#fffdf9;--ink:#2f3a2c;--muted:#6f7466;--line:#e3ddd2;--brand:#5b7553;--brand2:#c8b48a;--bad:#a8504a;--good:#4f7a4a;color-scheme:light}
+html[data-theme=dark]{--bg:#1e1d1a;--panel:#282723;--ink:#e9e5dc;--muted:#aaa497;--line:#3a3833;--brand:#93b083;--brand2:#b8a57a;--bad:#e08f86;--good:#9cc28d;color-scheme:dark}
+html[data-theme=dark] button:not(.ghost){color:#1e1d1a}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.6 "Readex Pro",Tahoma,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--panel);border-bottom:3px solid var(--brand2);position:sticky;top:0;z-index:5}
@@ -142,6 +59,14 @@ td button{padding:4px 10px;font-size:13px}
 @keyframes s{to{transform:rotate(360deg)}}
 dialog{border:0;border-radius:14px;background:var(--panel);color:var(--ink);width:min(600px,94vw)}
 dialog::backdrop{background:#0008}
+.steps span{cursor:pointer}
+.th img,.preview img{cursor:zoom-in}
+#lb{width:96vw;max-width:96vw;height:92vh;max-height:92vh;padding:0;background:transparent;overflow:hidden}
+#lbStage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#lbImg{max-width:90%;max-height:85%;user-select:none;-webkit-user-drag:none;cursor:grab;transition:transform .15s}
+#lbImg.drag{transition:none;cursor:grabbing}
+#lbBar{position:absolute;top:10px;inset-inline:0;margin:auto;width:fit-content;display:flex;gap:6px;background:var(--panel);padding:6px;border-radius:12px;z-index:2}
+#lbBar button{padding:6px 12px}
 @media(max-width:760px){.review,.fields{grid-template-columns:1fr}header h1{font-size:15px}.who{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -210,216 +135,19 @@ dialog::backdrop{background:#0008}
   <div class="fields" id="editFields"></div>
   <div class="row" style="margin-top:16px"><button id="editSave">حفظ التعديل</button><button class="ghost" id="editCancel">إلغاء</button></div>
 </dialog>
+<dialog id="lb">
+  <div id="lbBar">
+    <button id="lbIn" aria-label="تكبير">+</button><button id="lbOut" aria-label="تصغير">−</button>
+    <button id="lbReset">100%</button><button id="lbRot" aria-label="تدوير">⟳ 90°</button>
+    <button class="danger" id="lbClose" aria-label="إغلاق">✕</button>
+  </div>
+  <div id="lbStage"><img id="lbImg" alt="معاينة"></div>
+</dialog>
 <div id="toast" style="opacity:0"></div>
 
 <script>
-  (function () {
-  const modal = document.getElementById('imagePreviewModal');
-  const stage = document.getElementById('previewStage');
-  const modalImg = document.getElementById('previewModalImg');
-  const zoomLabel = document.getElementById('zoomPercentLabel');
-  const zoomInBtn = document.getElementById('zoomInBtn');
-  const zoomOutBtn = document.getElementById('zoomOutBtn');
-  const zoomResetBtn = document.getElementById('zoomResetBtn');
-  const rotateImgBtn = document.getElementById('rotateImgBtn');
-  const closePreviewBtn = document.getElementById('closePreviewBtn');
-
-  let scale = 1;
-  let rotation = 0;
-  let translateX = 0;
-  let translateY = 0;
-  let isDragging = false;
-  let startX = 0;
-  let startY = 0;
-
-  function applyTransform() {
-    if (!modalImg) return;
-    modalImg.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale}) rotate(${rotation}deg)`;
-    if (zoomLabel) {
-      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
-    }
-  }
-
-  function resetView() {
-    scale = 1;
-    rotation = 0;
-    translateX = 0;
-    translateY = 0;
-    applyTransform();
-  }
-
-  function openImagePreview(src) {
-    if (!modal || !modalImg || !src) return;
-    modalImg.src = src;
-    resetView();
-    modal.classList.add('active');
-  }
-
-  function closeImagePreview() {
-    if (!modal) return;
-    modal.classList.remove('active');
-    if (modalImg) modalImg.src = '';
-  }
-
-  if (zoomInBtn) {
-    zoomInBtn.addEventListener('click', () => {
-      scale = Math.min(5, Number((scale + 0.25).toFixed(2)));
-      applyTransform();
-    });
-  }
-
-  if (zoomOutBtn) {
-    zoomOutBtn.addEventListener('click', () => {
-      scale = Math.max(0.5, Number((scale - 0.25).toFixed(2)));
-      if (scale <= 1) {
-        translateX = 0;
-        translateY = 0;
-      }
-      applyTransform();
-    });
-  }
-
-  if (zoomResetBtn) {
-    zoomResetBtn.addEventListener('click', resetView);
-  }
-
-  if (rotateImgBtn) {
-    rotateImgBtn.addEventListener('click', () => {
-      rotation = (rotation + 90) % 360;
-      applyTransform();
-    });
-  }
-
-  if (closePreviewBtn) {
-    closePreviewBtn.addEventListener('click', closeImagePreview);
-  }
-
-  if (modal) {
-    modal.addEventListener('click', closeImagePreview);
-  }
-
-  if (stage) {
-    stage.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.2 : -0.2;
-      scale = Math.min(5, Math.max(0.5, Number((scale + delta).toFixed(2))));
-      if (scale <= 1) {
-        translateX = 0;
-        translateY = 0;
-      }
-      applyTransform();
-    }, { passive: false });
-
-    stage.addEventListener('mousedown', (e) => {
-      isDragging = true;
-      stage.classList.add('dragging');
-      startX = e.clientX - translateX;
-      startY = e.clientY - translateY;
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!isDragging) return;
-      translateX = e.clientX - startX;
-      translateY = e.clientY - startY;
-      applyTransform();
-    });
-
-    window.addEventListener('mouseup', () => {
-      if (!isDragging) return;
-      isDragging = false;
-      stage.classList.remove('dragging');
-    });
-
-    stage.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) {
-        isDragging = true;
-        startX = e.touches[0].clientX - translateX;
-        startY = e.touches[0].clientY - translateY;
-      }
-    }, { passive: true });
-
-    stage.addEventListener('touchmove', (e) => {
-      if (!isDragging || e.touches.length !== 1) return;
-      translateX = e.touches[0].clientX - startX;
-      translateY = e.touches[0].clientY - startY;
-      applyTransform();
-    }, { passive: true });
-
-    stage.addEventListener('touchend', () => {
-      isDragging = false;
-    });
-  }
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal && modal.classList.contains('active')) {
-      closeImagePreview();
-    }
-  });
-
-  // فتح أي صورة عند الضغط عليها (مع استثناء صورة المعاينة نفسها وأزرار الحذف)
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('button') && !e.target.closest('img')) return;
-    const img = e.target.closest('img');
-    if (!img || img.id === 'previewModalImg') return;
-    const src = img.getAttribute('src') || img.src;
-    if (src && (src.startsWith('data:image/') || src.startsWith('blob:') || src.startsWith('http'))) {
-      e.preventDefault();
-      e.stopPropagation();
-      openImagePreview(src);
-    }
-  }, true);
-
-  // إرجاع المستخدم لشاشة "رفع المستندات" عند الضغط على عنصر/زر رفع المستندات في شريط الخطوات
-  function goToUploadStep() {
-    if (typeof setStep === 'function') {
-      setStep('upload');
-      return;
-    }
-    if (typeof switchStep === 'function') {
-      switchStep('upload');
-      return;
-    }
-    const uploadSection =
-      document.getElementById('uploadSection') ||
-      document.getElementById('stepUpload') ||
-      document.querySelector('[data-step-panel="upload"]');
-    const reviewSection =
-      document.getElementById('reviewSection') ||
-      document.getElementById('stepReview') ||
-      document.querySelector('[data-step-panel="review"]');
-
-    if (uploadSection) uploadSection.style.display = '';
-    if (reviewSection) reviewSection.style.display = 'none';
-
-    document.querySelectorAll('[data-step]').forEach((el) => {
-      const isUpload = el.getAttribute('data-step') === 'upload';
-      el.classList.toggle('active', isUpload);
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    const stepTrigger = e.target.closest('[data-step="upload"], #stepUploadBtn, .upload-step-btn');
-    if (stepTrigger) {
-      e.preventDefault();
-      goToUploadStep();
-      return;
-    }
-
-    const candidate = e.target.closest('button, a, div, span');
-    if (candidate) {
-      const txt = (candidate.textContent || '').replace(/\s+/g, ' ').trim();
-      if (txt === '1 رفع المستندات' || txt === 'رفع المستندات') {
-        const insideHeaderOrSteps = candidate.closest('header, nav, .steps, .stepper, .tabs');
-        if (insideHeaderOrSteps) {
-          e.preventDefault();
-          goToUploadStep();
-        }
-      }
-    }
-  }, true);
-})();
 // ====== ضع رابط Google Apps Script هنا ======
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwDgrktEH6rlidDOMTtgOlxBZcBzHGWzKnF2sadlnSncvSN7IiIV-e1dF3Y7JV-NbfM/exec";
+const SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
 
 const FIELDS = [
   ["company","الشركة"],["invoice_number","رقم الفاتورة"],["full_name","الاسم"],["destination","الوجهة"],
@@ -529,21 +257,32 @@ $("editSave").onclick=e=>busy(e.target,"جارِ الحفظ…",async()=>{
   const record={};FIELDS.forEach(([k])=>record[k]=$("e_"+k).value.trim());
   await api({action:"updateRecord",id:idOf(editing),record});$("editDlg").close();toast("تم حفظ التعديل","ok");loadRecords()});
 
+// ---------- التنقل بين الخطوات (بدون فقدان أي بيانات) ----------
+function goStep(n){$("step1").classList.toggle("hidden",n!==1);$("step2").classList.toggle("hidden",n!==2);$("s1").className=n===1?"on":"";$("s2").className=n===2?"on":""}
+$("backBtn").onclick=()=>goStep(1);
+$("s1").onclick=()=>goStep(1);
+$("s2").onclick=()=>{if($("fields").innerHTML)goStep(2);else toast("حلّل المستندات الأول")};
+
+// ---------- معاينة الصورة الكبيرة ----------
+const lb=$("lb"),lbImg=$("lbImg");let z=1,rot=0,tx=0,ty=0,dragging=null;
+const applyT=()=>lbImg.style.transform=`translate(${tx}px,${ty}px) rotate(${rot}deg) scale(${z})`;
+function openLb(src){z=1;rot=0;tx=0;ty=0;lbImg.src=src;applyT();lb.showModal()}
+const zoom=f=>{z=Math.min(6,Math.max(.3,z*f));if(z<=1){tx=0;ty=0}applyT()};
+$("lbIn").onclick=()=>zoom(1.25);$("lbOut").onclick=()=>zoom(.8);
+$("lbReset").onclick=()=>{z=1;rot=0;tx=0;ty=0;applyT()};
+$("lbRot").onclick=()=>{rot=(rot+90)%360;applyT()};
+$("lbClose").onclick=()=>lb.close();
+$("lbStage").onclick=e=>{if(e.target.id==="lbStage")lb.close()};
+$("lbStage").onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.1:.9)};
+lbImg.onpointerdown=e=>{e.preventDefault();dragging={x:e.clientX-tx,y:e.clientY-ty};lbImg.classList.add("drag");lbImg.setPointerCapture(e.pointerId)};
+lbImg.onpointermove=e=>{if(!dragging)return;tx=e.clientX-dragging.x;ty=e.clientY-dragging.y;applyT()};
+lbImg.onpointerup=lbImg.onpointercancel=()=>{dragging=null;lbImg.classList.remove("drag")};
+$("thumbs").addEventListener("click",e=>{if(e.target.tagName==="IMG")openLb(e.target.src)});
+$("preview").onclick=e=>{if(e.target.tagName==="IMG")openLb(e.target.src)};
+
 // ---------- البداية ----------
 const s=store.get("session");show(s?(s.role==="admin"?"admin":"employee"):"login");
 </script>
-  <div id="imagePreviewModal" class="preview-modal-backdrop" role="dialog" aria-modal="true" aria-label="معاينة المستند">
-  <div class="preview-toolbar" onclick="event.stopPropagation()">
-    <button type="button" id="zoomInBtn" title="تكبير">+</button>
-    <button type="button" id="zoomOutBtn" title="تصغير">-</button>
-    <button type="button" id="zoomResetBtn" title="إعادة ضبط">100%</button>
-    <button type="button" id="rotateImgBtn" title="تدوير">لف 90°</button>
-    <span id="zoomPercentLabel" class="preview-zoom-label">100%</span>
-    <button type="button" id="closePreviewBtn" title="إغلاق">إغلاق ✕</button>
-  </div>
-  <div id="previewStage" class="preview-stage" onclick="event.stopPropagation()">
-    <img id="previewModalImg" src="" alt="معاينة الصورة" />
-  </div>
-</div>
 </body>
 </html>
+

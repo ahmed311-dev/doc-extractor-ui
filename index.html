@@ -748,7 +748,11 @@ document.addEventListener("paste",e=>{if($("employee").classList.contains("hidde
 $("clearBtn").onclick=resetEmployee;
 const toB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=()=>rej(new Error("تعذرت قراءة "+f.name));r.readAsDataURL(f)});
 
-function fieldsHTML(prefix,data={}){return FIELDS.map(([k,l])=>`<div><label for="${prefix}${k}">${l}</label><input id="${prefix}${k}" value="${esc(data[k])}"></div>`).join("")}
+function fieldsHTML(prefix,data={}){
+  const dateVal = normalizeIsoDate(data.created_at) || isoDateOffset(0);
+  const dateInput = `<div><label for="${prefix}created_at">تاريخ التسجيل</label><input id="${prefix}created_at" type="date" value="${esc(dateVal)}"></div>`;
+  return dateInput + FIELDS.map(([k,l])=>`<div><label for="${prefix}${k}">${l}</label><input id="${prefix}${k}" value="${esc(data[k])}"></div>`).join("");
+}
 $("extractBtn").onclick=e=>busy(e.target,"جارِ قراءة المستندات",async()=>{
   const payload=await Promise.all(files.map(async f=>({name:f.file.name,mimeType:f.file.type,base64Data:await toB64(f.file)})));
   const d=await api({action:"extractFiles",files:payload});
@@ -759,9 +763,10 @@ $("extractBtn").onclick=e=>busy(e.target,"جارِ قراءة المستندات
   toast("تم التحليل — راجع البيانات","ok")});
 $("saveBtn").onclick=e=>busy(e.target,"جارِ الإرسال",async()=>{
   const record={};FIELDS.forEach(([k])=>record[k]=$("f_"+k).value.trim());
+  record.created_at=$("f_created_at").value||isoDateOffset(0);
   record.created_by=(store.get("session")||{}).username||"";
   await api({action:"createRecord",record});
-  toast("تم حفظ البيانات في الشيت","ok");resetEmployee()});
+  toast("تم حفظ البيانات في الشيت","ok");resetEmployee();loadAllData(false)});
 function resetEmployee(){files.forEach(f=>URL.revokeObjectURL(f.url));files=[];renderThumbs();goStep(1);$("fields").innerHTML="";$("preview").innerHTML=""}
 function goStep(n){
   const s1=$("step1"),s2=$("step2");
@@ -1157,6 +1162,26 @@ function renderManifestsGallery(){
   container.innerHTML=Object.entries(byDay).reverse().map(([dayKey,list])=>{
     const imgUrl=renderManifestCanvasImage(dayKey,list);
     const ferryNames=list.map(x=>x.ferry_name).join(" + ");
+    const cardsHtml=list.map(m=>{
+      const mId=esc(m.manifest_id||"");
+      const mItems=Array.isArray(m.items)?m.items:[];
+      const driverChips=mItems.map((it,idx)=>`
+        <span class="badge unbooked" style="gap:6px">
+          ${idx+1}. ${esc(it.full_name||"بدون اسم")}
+          <button type="button" class="danger m-rm-driver" data-mid="${mId}" data-did="${esc(it.id||"")}" data-idx="${idx}" style="padding:1px 7px;font-size:11px;border-radius:999px" title="إزالة السائق من الكشف">✕</button>
+        </span>
+      `).join(" ");
+      return `
+        <div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;text-align:start">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <div><b>🚢 ${esc(m.ferry_name)}</b> <span style="color:var(--muted);font-size:13px">(${mItems.length} سائق)</span></div>
+            <button type="button" class="danger m-del-manifest" data-mid="${mId}" data-ferry="${esc(m.ferry_name)}">🗑️ حذف الكشف</button>
+          </div>
+          <div class="chips">${driverChips||"<span style='color:var(--muted)'>لا يوجد سائقون</span>"}</div>
+        </div>
+      `;
+    }).join("");
+
     return `
       <div class="manifest-sheet-box">
         <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -1168,17 +1193,48 @@ function renderManifestsGallery(){
             <a href="${imgUrl}" download="كشف-${esc(dayKey)}.png" style="text-decoration:none"><button type="button" class="amber">⬇ تحميل صورة الكشف</button></a>
           </div>
         </div>
+        ${cardsHtml}
         <img src="${imgUrl}" class="manifest-sheet-img" data-name="كشف-${esc(dayKey)}.png" alt="كشف ${esc(dayKey)}">
       </div>
     `;
   }).join("");
 }
 
-$("mManifestsContainer").onclick=e=>{
+$("mManifestsContainer").onclick=async e=>{
   const img=e.target.closest(".manifest-sheet-img");
-  if(img) openLb(img.src, img.dataset.name||"كشف-عبارة.png");
-  const btn=e.target.closest(".m-zoom-btn");
-  if(btn) openLb(btn.dataset.src, btn.dataset.name||"كشف-عبارة.png");
+  if(img){openLb(img.src, img.dataset.name||"كشف-عبارة.png");return}
+  const zBtn=e.target.closest(".m-zoom-btn");
+  if(zBtn){openLb(zBtn.dataset.src, zBtn.dataset.name||"كشف-عبارة.png");return}
+
+  const delBtn=e.target.closest(".m-del-manifest");
+  if(delBtn){
+    const mid=delBtn.dataset.mid;
+    const ferry=delBtn.dataset.ferry||"";
+    if(!confirm(`هل تريد حذف كشف عبارة (${ferry}) بالكامل؟`))return;
+    await busy(delBtn,"جارِ الحذف",async()=>{
+      await api({action:"deleteManifest",manifest_id:mid});
+      toast("تم حذف الكشف وتحديث الصفحة","ok");
+      await loadAllData(false);
+    });
+    return;
+  }
+
+  const rmBtn=e.target.closest(".m-rm-driver");
+  if(rmBtn){
+    const mid=rmBtn.dataset.mid;
+    const did=rmBtn.dataset.did;
+    const idx=Number(rmBtn.dataset.idx);
+    if(!confirm("هل تريد إزالة هذا السائق من الكشف؟"))return;
+    rmBtn.disabled=true;
+    try{
+      await api({action:"removeDriverFromManifest",manifest_id:mid,driver_id:did,item_index:idx});
+      toast("تمت إزالة السائق وتحديث الكشف","ok");
+      await loadAllData(false);
+    }catch(err){
+      toast(err.message,"err");
+      rmBtn.disabled=false;
+    }
+  }
 };
 
 // =========================================================================
@@ -1286,6 +1342,7 @@ $("tbody").onclick=async e=>{const ed=e.target.dataset.ed,del=e.target.dataset.d
 $("editCancel").onclick=()=>$("editDlg").close();
 $("editSave").onclick=e=>busy(e.target,"جارِ الحفظ",async()=>{
   const record={};FIELDS.forEach(([k])=>record[k]=$("e_"+k).value.trim());
+  record.created_at=$("e_created_at").value||normalizeIsoDate(editing.created_at)||isoDateOffset(0);
   await api({action:"updateRecord",id:idOf(editing),record});$("editDlg").close();toast("تم حفظ التعديل","ok");loadAllData(false)});
 
 // ---------- معاينة الصورة الكبيرة ----------
@@ -1313,6 +1370,13 @@ $("preview").onclick=e=>{if(e.target.tagName==="IMG")openLb(e.target.src)};
 // ---------- البداية ----------
 const s=store.get("session");
 show(s?(s.role==="admin"?"admin":(s.role==="owner"?"manifests":"employee")):"login");
+setInterval(()=>{
+  const curSess=store.get("session");
+  if(!curSess||document.hidden)return;
+  if(!$("manifests").classList.contains("hidden")||!$("admin").classList.contains("hidden")){
+    loadAllData(false);
+  }
+},12000);
 </script>
 </body>
 </html>

@@ -213,7 +213,7 @@ tbody tr.row-sel{background:color-mix(in srgb,var(--primary) 18%,transparent)}
 td button{padding:4px 10px;font-size:12.5px;border-radius:8px}
 
 /* Sub-tabs inside Manifests */
-.sub-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.sub-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
 .pill{padding:7px 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:13.5px;cursor:pointer}
 .pill.on{background:var(--primary);color:#fff;border-color:var(--primary)}
 
@@ -331,6 +331,7 @@ dialog::backdrop{background:rgba(15,23,42,.65);backdrop-filter:blur(4px)}
     <button class="pill on" data-sub="mCreate">➕ إنشاء كشف عبارة</button>
     <button class="pill" data-sub="mView">🖼️ كشوفات العبارات (صورة للتحميل)</button>
     <button class="pill" data-sub="mDrivers">🔍 البحث في السواقين وتسجيل الأيام</button>
+    <button type="button" class="ghost" id="mInstantRefreshBtn" style="margin-inline-start:auto">🔄 تحديث فوري</button>
   </div>
 
   <!-- 1) إنشاء كشف عبارة (محمي بباسورد 369369 لغير الأدمن) -->
@@ -570,10 +571,16 @@ let selectedIds = new Set();
 let mUnlocked = false, mPassUsed = "", mLockTimer = null;
 let mRegDayMode = "today", mViewDayMode = "today", dDayMode = "today";
 
-// ---------- أدوات عامة ----------
+// ---------- أدوات عامة (مع منع الكاش تماماً) ----------
 async function api(body){
   if(SCRIPT_URL.startsWith("PASTE")) throw new Error("لم يتم وضع رابط SCRIPT_URL في أعلى الملف");
-  const r = await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+  const sep = SCRIPT_URL.includes("?") ? "&" : "?";
+  const r = await fetch(`${SCRIPT_URL}${sep}_t=${Date.now()}`,{
+    method:"POST",
+    cache:"no-store",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(body)
+  });
   if(!r.ok) throw new Error("الخادم رد بخطأ "+r.status);
   const d = await r.json();
   if(d.success===false||d.ok===false||d.error) throw new Error(d.message||d.error||"فشل الطلب");
@@ -675,7 +682,7 @@ function show(view){
   const isAdmin=s&&s.role==="admin";
   const isOwner=s&&s.role==="owner";
   $("tabAdmin").classList.toggle("hidden",!isAdmin);
-  $("tabUpload").classList.toggle("hidden",isOwner); // الحوفي يركز على الكشوفات والبحث، ولو حابب يظهرله التبويب ممكن نسيبه
+  $("tabUpload").classList.toggle("hidden",isOwner);
 
   document.querySelectorAll(".nav-tab").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
 
@@ -717,7 +724,7 @@ async function loadAllData(animateKpi=false){
       api({action:"getManifests"}).catch(()=>({manifests:[]}))
     ]);
     records = recRes.records || recRes.data || [];
-    manifests = manRes.manifests || [];
+    manifests = manRes.allManifests || manRes.manifests || [];
     if(!$("admin").classList.contains("hidden")) renderAdmin(animateKpi);
     if(!$("manifests").classList.contains("hidden")){
       renderManifestBuilder();
@@ -833,6 +840,11 @@ document.querySelectorAll(".pill").forEach(p=>{
     if(p.dataset.sub==="mView") renderManifestsGallery();
     if(p.dataset.sub==="mDrivers") renderDriversLookup();
   };
+});
+
+$("mInstantRefreshBtn").onclick=()=>busy($("mInstantRefreshBtn"),"جارِ التحديث",async()=>{
+  await loadAllData(false);
+  toast("تم التحديث الفوري من الشيت مباشرة","ok");
 });
 
 // اختيار اسم العبارة
@@ -994,7 +1006,6 @@ $("mConfirmSend").onclick=e=>busy(e.target,"جارِ اعتماد الكشف",as
   $("mCheckAll").checked=false;
   toast(`تم إنشاء كشف (${ferry}) بتاريخ ${ddmm} وحفظه بنجاح`,"ok");
   await loadAllData(false);
-  // الانتقال لعرض الكشف كصورة مباشرة
   document.querySelector('.pill[data-sub="mView"]').click();
 });
 
@@ -1005,8 +1016,6 @@ function renderManifestCanvasImage(dayDDMM, dayManifests){
   const canvas=document.createElement("canvas");
   const ctx=canvas.getContext("2d");
 
-  // أعمدة الجدول من اليمين لليسار تماماً زي الإكسيل في الصورة:
-  // م | الشركة | الوجهة | الفاتورة | الاسم | ر ن | ر م | التليفون | الحمولة
   const cols=[
     {key:"seq",label:"",w:44},
     {key:"company",label:"الشركة",w:150},
@@ -1027,7 +1036,7 @@ function renderManifestCanvasImage(dayDDMM, dayManifests){
     totalH += titleH + headH + (rowsCount * rowH) + gapH;
   });
 
-  const scale=2; // دقة عالية للطباعة والتكبير
+  const scale=2;
   canvas.width=totalW*scale;
   canvas.height=totalH*scale;
   ctx.scale(scale,scale);
@@ -1036,7 +1045,6 @@ function renderManifestCanvasImage(dayDDMM, dayManifests){
   ctx.fillRect(0,0,totalW,totalH);
   ctx.textBaseline="middle";
 
-  // حساب إحداثيات X من اليمين لليسار
   let curX=totalW;
   const colRects=cols.map(c=>{
     curX-=c.w;
@@ -1045,11 +1053,9 @@ function renderManifestCanvasImage(dayDDMM, dayManifests){
 
   let y=8;
   dayManifests.forEach(m=>{
-    // صف 1: اسم المكتب يمين + اسم العبارة باللون الوردي/الأحمر الفاتح في المنتصف
     ctx.strokeStyle="#000000";
     ctx.lineWidth=1;
 
-    // خلفية اسم العبارة فوق عمود الاسم والترخيص
     const ferryRectX=colRects[5].x;
     const ferryRectW=colRects[4].w+colRects[5].w;
     ctx.fillStyle="#F87171";
@@ -1061,14 +1067,12 @@ function renderManifestCanvasImage(dayDDMM, dayManifests){
     ctx.textAlign="center";
     ctx.fillText(String(m.ferry_name||""), ferryRectX + ferryRectW/2, y + titleH/2);
 
-    // اسم المكتب على اليمين
     ctx.textAlign="right";
     ctx.font="bold 16px Cairo, Arial, sans-serif";
     ctx.fillText(`العماد للتخليص الجمركي (${dayDDMM})`, totalW - 10, y + titleH/2);
 
     y+=titleH;
 
-    // صف 2: عناوين الأعمدة باللون الوردي/السلموني
     colRects.forEach(c=>{
       ctx.fillStyle=c.key==="seq"?"#D1D5DB":"#F87171";
       ctx.fillRect(c.x,y,c.w,headH);
@@ -1080,7 +1084,6 @@ function renderManifestCanvasImage(dayDDMM, dayManifests){
     });
     y+=headH;
 
-    // صفوف السائقين
     const items=m.items||[];
     items.forEach((it,idx)=>{
       colRects.forEach(c=>{
@@ -1151,7 +1154,6 @@ function renderManifestsGallery(){
     return;
   }
 
-  // تجميع كشوفات كل يوم مع بعض في صورة واحدة متكاملة تماماً زي تبويب اليوم في الإكسيل
   const byDay={};
   filtered.forEach(m=>{
     const d=toDDMM(m.manifest_date)||"بدون-تاريخ";

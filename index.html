@@ -282,6 +282,7 @@ dialog::backdrop{background:rgba(15,23,42,.65);backdrop-filter:blur(4px)}
   <button class="ghost hidden" id="switchBtn"></button>
   <button class="ghost" id="themeBtn" aria-label="تبديل الوضع">🌙</button>
   <button class="ghost hidden" id="logoutBtn">تسجيل خروج</button>
+  <button class="ghost hidden" id="downloadXlsxBtn">📥 تنزيل Excel</button>
 </header>
 
 <main>
@@ -1379,6 +1380,20 @@ setInterval(()=>{
     loadAllData(false);
   }
 },12000);
+
+
+  // داخل دالة show(view) أضف هذا السطر لإظهار الزر بعد تسجيل الدخول:
+$("downloadXlsxBtn").classList.toggle("hidden", !s);
+
+// كود زر تنزيل ملف Excel السحابي مباشرة:
+$("downloadXlsxBtn").onclick = () => busy($("downloadXlsxBtn"), "جارِ تجهيز الإكسيل", async () => {
+  const sep = SCRIPT_URL.includes("?") ? "&" : "?";
+  const r = await fetch(`${SCRIPT_URL}${sep}action=getExportUrl&_t=${Date.now()}`);
+  const d = await r.json();
+  if (!d.ok || !d.exportUrl) throw new Error("تعذر جلب رابط التصدير");
+  window.open(d.exportUrl, "_blank");
+  toast("بدأ تنزيل ملف Excel الكامل", "ok");
+});
 </script>
 </body>
 </html>
